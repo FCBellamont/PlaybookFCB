@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FCB Protokolle</title>
+<style>
+:root{--blau:#123a7a;--gold:#c9a227;--bg:#f3f5f9;--txt:#1b2433;--grau:#6b7686}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--txt)}
+header{background:var(--blau);border-bottom:4px solid var(--gold);color:#fff;display:flex;align-items:center;gap:14px;padding:10px 20px}
+.logo{background:#fff;border-radius:8px;padding:4px;height:52px;width:52px;display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--blau)}
+.logo img{max-height:44px;max-width:44px}header h1{margin:0;font-size:1.2rem;color:var(--gold)}header small{color:#cfd8ea;display:block}
+header .sp{flex:1}button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:9px 16px;background:var(--blau);color:#fff}
+button.g{background:var(--gold);color:#1b2433}button.l{background:#fff;color:var(--blau);border:1px solid #c5cde0}button:disabled{opacity:.45;cursor:not-allowed}
+main{max-width:920px;margin:0 auto;padding:20px}.box{background:#fff;border-radius:10px;padding:18px;margin-bottom:16px;border:1px solid #dde3ef}
+input{font:inherit;padding:10px 12px;border:1px solid #c5cde0;border-radius:8px;width:100%}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row input{flex:1;min-width:200px}.tabs{display:flex;gap:8px;margin-bottom:16px}
+.tabs button{background:#fff;color:var(--blau);border:1px solid #c5cde0}.tabs button.on{background:var(--blau);color:#fff}
+.hit{border-left:5px solid var(--gold)}.meta{color:var(--blau);font-weight:600;margin-bottom:6px}.ctx{color:var(--grau);font-size:.92rem}
+.main-p{margin:8px 0;padding:8px 10px;background:#fbf7e6;border-radius:6px}
+mark{background:#ffe27a;padding:0 2px;border-radius:3px}mark.e{background:#bdebc8}mark.a{background:#c6d8f7}
+.hint{color:var(--grau);font-size:.88rem;margin-top:14px}.err{color:#b3261e}.hide{display:none}
+#busy{position:fixed;inset:0;background:rgba(255,255,255,.7);display:flex;align-items:center;justify-content:center;font-weight:600;z-index:9}
+</style></head><body>
+<div id="busy" class="hide">Bitte warten …</div>
+<header><div class="logo"><img src="logo.png" alt="" onerror="this.replaceWith('FCB')"></div>
+<div><h1>Beschlusssuche</h1><small>FC Blau-Weiß Bellamont · Protokolle</small></div><div class="sp"></div>
+<button class="l hide" id="out">Abmelden</button></header>
+<main>
+<section id="login" class="box"><h2>Anmelden</h2>
+<div class="row"><input id="em" type="email" placeholder="E-Mail" autocomplete="username"></div><br>
+<div class="row"><input id="pw" type="password" placeholder="Passwort" autocomplete="current-password"><button id="go">Anmelden</button></div>
+<p id="lerr" class="err"></p></section>
+<section id="app" class="hide">
+<div class="tabs"><button id="t1" class="on">Suche</button><button id="t2">Protokoll hochladen</button><button id="t3">Sicherung</button></div>
+<div id="v1"><div class="box"><div class="row"><input id="q" placeholder="z. B. Weihnachtsgeschenke Jugend" autofocus><button id="sb" class="g">Suchen</button>
+<button id="so" class="l">Neueste zuerst</button></div><p id="info" class="hint"></p></div><div id="res"></div>
+<p class="hint">Gezeigt wird, was in den geladenen Protokollen steht. Im Zweifel gilt das Originalprotokoll.</p>
+<p><button disabled title="Kommt in Schritt 2">Antwort formulieren</button></p></div>
+<div id="v2" class="hide"><div class="box"><h3>Neues Protokoll (PDF)</h3><input id="f" type="file" accept="application/pdf" multiple>
+<div id="prev"></div></div></div>
+<div id="v3" class="hide"><div class="box"><h3>Sicherung</h3><p>Lädt alle gespeicherten Protokolltexte als Datei herunter.</p><button id="exp" class="g">Alle Texte herunterladen</button></div></div>
+</section></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+const SUPABASE_URL="https://uilewwxpjhtaqkvhnnqw.supabase.co/rest/v1/", SUPABASE_KEY="sb_publishable_LDFAp03nql_1D2Gd5SfPFg_ehsozedR";
+// Abteilungen und Zuordnungen, die blau markiert werden (hier ergänzen oder ändern):
+const ABT=["Jugend","Senioren","Frauenturnen","Step Aerobic","Mädchenfußball","Vorstandschaft","Vereinsheim","Stammtisch","Förderverein","Schiedsrichter","Torwart","Altherren","Damen","Herren"];
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+const $=i=>document.getElementById(i);let DATA=[],neu=true;
+const norm=s=>s.toLowerCase().replace(/ß/g,"ss").replace(/ä/g,"a").replace(/ö/g,"o").replace(/ü/g,"u");
+const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const busy=on=>$("busy").classList.toggle("hide",!on);
+const fmt=d=>d?d.split("-").reverse().join("."):"ohne Datum";
+function tab(n){["v1","v2","v3"].forEach((v,i)=>{$(v).classList.toggle("hide",i+1!=n);$("t"+(i+1)).classList.toggle("on",i+1==n)})}
+[1,2,3].forEach(n=>$("t"+n).onclick=()=>tab(n));
+async function load(){busy(1);DATA=[];let from=0;
+ for(;;){const{data,error}=await sb.from("protokoll_abschnitte").select("*").order("datum").order("nr").range(from,from+999);
+  if(error){alert("Laden fehlgeschlagen: "+error.message);break}DATA.push(...data);if(data.length<1000)break;from+=1000}
+ DATA.forEach(r=>r.n=norm(r.text));busy(0);
+ const dat=new Set(DATA.map(r=>r.datei)).size;$("info").textContent=dat+" Protokolle geladen ("+DATA.length+" Abschnitte)."}
+async function start(){const{data}=await sb.auth.getSession();const on=!!data.session;
+ $("login").classList.toggle("hide",on);$("app").classList.toggle("hide",!on);$("out").classList.toggle("hide",!on);if(on)load()}
+$("go").onclick=async()=>{const{error}=await sb.auth.signInWithPassword({email:$("em").value.trim(),password:$("pw").value});
+ $("lerr").textContent=error?"Anmeldung fehlgeschlagen. Bitte E-Mail und Passwort prüfen.":"";start()};
+$("pw").onkeydown=e=>{if(e.key=="Enter")$("go").click()};
+$("out").onclick=async()=>{await sb.auth.signOut();start()};
+$("so").onclick=()=>{neu=!neu;$("so").textContent=neu?"Neueste zuerst":"Älteste zuerst";search()};
+$("sb").onclick=search;$("q").onkeydown=e=>{if(e.key=="Enter")search()};
+function hl(text,terms){let h=esc(text);
+ h=h.replace(/(\d+(?:[.,]\d+)?\s?(?:€|Euro|EUR)\b|€\s?\d+(?:[.,]\d+)?)/g,"\u0001e$1\u0002");
+ const ab=ABT.map(a=>a.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|");
+ h=h.replace(new RegExp("("+ab+")\\w*","gi"),m=>"\u0001a"+m+"\u0002");
+ terms.forEach(t=>{const re=new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/a/gi,"[aä]").replace(/o/gi,"[oö]").replace(/u/gi,"[uü]")+"\\w*","gi");
+  h=h.replace(re,m=>"\u0001s"+m+"\u0002")});
+ return h.replace(/\u0001s/g,"<mark>").replace(/\u0001e/g,'<mark class="e">').replace(/\u0001a/g,'<mark class="a">').replace(/\u0002/g,"</mark>")}
+function search(){const terms=norm($("q").value).split(/\s+/).filter(Boolean).map(t=>t.length>6?t.slice(0,t.length-2):t);
+ const out=$("res");if(!terms.length){out.innerHTML="";return}
+ let hits=DATA.filter(r=>terms.every(t=>r.n.includes(t)));
+ if(!hits.length&&terms.length>1)hits=DATA.filter(r=>terms.some(t=>r.n.includes(t)));
+ hits.sort((a,b)=>((a.datum||"")<(b.datum||"")?-1:1)*(neu?-1:1)||a.nr-b.nr);
+ if(!hits.length){out.innerHTML='<div class="box">Keine Treffer. Versuche einen kürzeren Begriff, etwa den Wortstamm.</div>';return}
+ out.innerHTML='<p class="hint">'+hits.length+" Treffer</p>"+hits.slice(0,100).map(r=>{
+  const g=o=>DATA.find(x=>x.datei==r.datei&&x.nr==r.nr+o);const p=g(-1),n=g(1);
+  return '<div class="box hit"><div class="meta">'+esc(r.art)+" · "+fmt(r.datum)+" · "+esc(r.datei)+"</div>"
+  +(p?'<div class="ctx">'+hl(p.text,terms)+"</div>":"")+'<div class="main-p">'+hl(r.text,terms)+"</div>"+(n?'<div class="ctx">'+hl(n.text,terms)+"</div>":"")+"</div>"}).join("")}
+function info(name){let d=null,m=name.match(/(\d{4})[-._](\d{2})[-._](\d{2})/);if(m)d=m[1]+"-"+m[2]+"-"+m[3];
+ else if(m=name.match(/(\d{2})[-._](\d{2})[-._](\d{4})/))d=m[3]+"-"+m[2]+"-"+m[1];
+ else if(m=name.match(/(\d{2})[-._](\d{2})[-._](\d{2})(?!\d)/))d="20"+m[3]+"-"+m[2]+"-"+m[1];
+ return{datum:d,art:/vorstand/i.test(name)?"Vorstand":/ausschuss/i.test(name)?"Ausschuss":"Sonstige"}}
+async function paras(file){const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;const out=[];let cur="";
+ for(let i=1;i<=pdf.numPages;i++){const c=await(await pdf.getPage(i)).getTextContent();let y=null;
+  for(const it of c.items){if(!it.str&&!it.hasEOL)continue;const yy=it.transform[5],h=it.height||10;
+   if(y!==null&&Math.abs(y-yy)>h*1.9){if(cur.trim())out.push(cur.trim());cur=""}
+   else if(y!==null&&Math.abs(y-yy)>h*.5)cur+=" ";y=yy;cur+=it.str}
+  if(cur.trim()){out.push(cur.trim());cur=""}y=null}
+ return out.filter(t=>t.length>3)}
+$("f").onchange=async e=>{const box=$("prev");box.innerHTML="";
+ for(const file of e.target.files){busy(1);let p;try{p=await paras(file)}catch(x){busy(0);box.innerHTML+='<p class="err">'+esc(file.name)+" konnte nicht gelesen werden.</p>";continue}busy(0);
+  const inf=info(file.name),id="d"+Math.random().toString(36).slice(2),dub=DATA.some(r=>r.datei==file.name);
+  const div=document.createElement("div");div.className="box";
+  div.innerHTML="<b>"+esc(file.name)+"</b> · "+p.length+" Abschnitte"+(dub?'<p class="err">Dieses Protokoll ist schon geladen. Speichern ersetzt es.</p>':"")
+   +'<div class="row" style="margin:10px 0"><input type="date" id="'+id+'d" value="'+(inf.datum||"")+'"><input id="'+id+'a" value="'+inf.art+'"></div>'
+   +'<div class="ctx">Beginn: '+esc(p.slice(0,2).join(" ").slice(0,220))+'</div><p><button class="g">Datum und Art stimmen, speichern</button></p>';
+  box.appendChild(div);
+  div.querySelector("button").onclick=async()=>{busy(1);const datum=$(id+"d").value||null,art=$(id+"a").value.trim()||"Sonstige";
+   if(dub){const r=await sb.from("protokoll_abschnitte").delete().eq("datei",file.name);if(r.error){busy(0);alert(r.error.message);return}}
+   const rows=p.map((text,i)=>({datei:file.name,datum,art,nr:i+1,text}));let err=null;
+   for(let i=0;i<rows.length&&!err;i+=200)err=(await sb.from("protokoll_abschnitte").insert(rows.slice(i,i+200))).error;
+   if(err){busy(0);alert("Speichern fehlgeschlagen: "+err.message);return}
+   await load();div.innerHTML="<b>"+esc(file.name)+"</b> gespeichert."}}};
+$("exp").onclick=()=>{const b=new Blob([JSON.stringify(DATA.map(({n,id,...r})=>r),null,1)],{type:"application/json"});
+ const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="protokolle-sicherung-"+new Date().toISOString().slice(0,10)+".json";a.click()};
+start();
+</script></body></html>
