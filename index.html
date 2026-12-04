@@ -42,9 +42,9 @@ mark{background:#e6c36a;color:#1b1b1b;padding:0 2px;border-radius:3px}mark.e{bac
 <section id="app" class="hide">
 <div class="tabs"><button id="t1" class="on">Suche</button><button id="t2">Protokoll hochladen</button><button id="t3">Sicherung</button></div>
 <div id="v1"><div class="box"><div class="row"><input id="q" placeholder="z. B. Weihnachtsgeschenke Jugend" autofocus><button id="sb" class="g">Suchen</button>
-<button id="so" class="l">Neueste zuerst</button></div><p id="info" class="hint"></p></div><div id="res"></div>
+<button id="so" class="l">Neueste zuerst</button><button id="ki" class="l" disabled title="Erst suchen, dann die KI fragen">Antwort formulieren</button></div><p id="info" class="hint"></p></div><div id="ans"></div><div id="res"></div>
 <p class="hint">Gezeigt wird, was in den geladenen Protokollen steht. Im Zweifel gilt das Originalprotokoll.</p>
-<p><button disabled title="Kommt in Schritt 2">Antwort formulieren</button></p></div>
+</div>
 <div id="v2" class="hide"><div class="box"><h3>Neues Protokoll (PDF)</h3><input id="f" type="file" accept="application/pdf" multiple>
 <div id="prev"></div></div></div>
 <div id="v3" class="hide"><div class="box"><h3>Sicherung</h3><p>Lädt alle gespeicherten Protokolltexte als Datei herunter.</p><button id="exp" class="g">Alle Texte herunterladen</button></div></div>
@@ -80,19 +80,36 @@ function hl(text,terms){let h=esc(text);
  h=h.replace(/(\d+(?:[.,]\d+)?\s?(?:€|Euro|EUR)\b|€\s?\d+(?:[.,]\d+)?)/g,"\u0001e$1\u0002");
  const ab=ABT.map(a=>a.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|");
  h=h.replace(new RegExp("("+ab+")\\w*","gi"),m=>"\u0001a"+m+"\u0002");
- terms.forEach(t=>{const re=new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/a/gi,"[aä]").replace(/o/gi,"[oö]").replace(/u/gi,"[uü]")+"\\w*","gi");
+ terms.forEach(t=>{const re=new RegExp("(?<![\p{L}\d])"+t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/a/gi,"[aä]").replace(/o/gi,"[oö]").replace(/u/gi,"[uü]")+"[\\p{L}\\d]*","giu");
   h=h.replace(re,m=>"\u0001s"+m+"\u0002")});
  return h.replace(/\u0001s/g,"<mark>").replace(/\u0001e/g,'<mark class="e">').replace(/\u0001a/g,'<mark class="a">').replace(/\u0002/g,"</mark>")}
-function search(){const terms=norm($("q").value).split(/\s+/).filter(Boolean).map(t=>t.length>6?t.slice(0,t.length-2):t);
- const out=$("res");if(!terms.length){out.innerHTML="";return}
- let hits=DATA.filter(r=>terms.every(t=>r.n.includes(t)));
- if(!hits.length&&terms.length>1)hits=DATA.filter(r=>terms.some(t=>r.n.includes(t)));
+const STOP=new Set("und oder der die das den dem des ein eine einen einer einem eines fur fuer mit von vom zu zum zur im in am an auf bei ist sind wird werden wurde wurden nicht als auch es wir ich sie er so aus nach uber um bis dass ob wie wenn dann nur noch sich hat haben kann soll sollen".split(" "));
+const rx=t=>new RegExp("(^|[^a-z0-9])"+t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"));
+let last=[];
+function search(){const out=$("res");$("ans").innerHTML="";last=[];$("ki").disabled=true;
+ const raw=$("q").value.toLowerCase().split(/[\s,;.:!?()"]+/).filter(Boolean);
+ if(!raw.length){out.innerHTML="";return}
+ const words=raw.filter(w=>!STOP.has(norm(w)));
+ if(!words.length){out.innerHTML='<div class="box">Bitte einen Suchbegriff eingeben, der kein Füllwort ist.</div>';return}
+ const terms=words.map(w=>{const t=norm(w);return t.length>6?t.slice(0,t.length-2):t}),res=terms.map(rx);
+ const hits=DATA.filter(r=>res.every(x=>x.test(r.n)));
  hits.sort((a,b)=>((a.datum||"")<(b.datum||"")?-1:1)*(neu?-1:1)||a.nr-b.nr);
- if(!hits.length){out.innerHTML='<div class="box">Keine Treffer. Versuche einen kürzeren Begriff, etwa den Wortstamm.</div>';return}
+ if(!hits.length){const z=words.map((w,i)=>esc(w)+": "+DATA.filter(r=>res[i].test(r.n)).length).join(", ");
+  out.innerHTML='<div class="box">Kein Absatz enthält alle Begriffe. Treffer je Begriff: '+z+'. Versuche es mit weniger oder kürzeren Begriffen.</div>';return}
+ last=hits;$("ki").disabled=false;
  out.innerHTML='<p class="hint">'+hits.length+" Treffer</p>"+hits.slice(0,100).map(r=>{
   const g=o=>DATA.find(x=>x.datei==r.datei&&x.nr==r.nr+o);const p=g(-1),n=g(1);
   return '<div class="box hit"><div class="meta">'+esc(r.art)+" · "+fmt(r.datum)+" · "+esc(r.datei)+"</div>"
   +(p?'<div class="ctx">'+hl(p.text,terms)+"</div>":"")+'<div class="main-p">'+hl(r.text,terms)+"</div>"+(n?'<div class="ctx">'+hl(n.text,terms)+"</div>":"")+"</div>"}).join("")}
+async function ki(){if(!last.length)return;const box=$("ans"),q=$("q").value.trim();
+ box.innerHTML='<div class="box">Die KI liest die Treffer …</div>';$("ki").disabled=true;
+ const g=(r,o)=>{const x=DATA.find(y=>y.datei==r.datei&&y.nr==r.nr+o);return x?x.text:""};
+ const t=last.slice().sort((a,b)=>(a.datum||"")<(b.datum||"")?-1:1).slice(-12).map(r=>({datei:r.datei,datum:r.datum,art:r.art,vorher:g(r,-1),text:r.text,nachher:g(r,1)}));
+ let d=null,e=null;try{const x=await sb.functions.invoke("antwort",{body:{frage:q,treffer:t}});d=x.data;e=x.error}catch(x){e=x}
+ $("ki").disabled=false;
+ if(e||!d||d.fehler){box.innerHTML='<div class="box err">'+esc(d&&d.fehler?d.fehler:"Die Antwort konnte nicht geholt werden. Ist die Funktion in Supabase eingerichtet und du angemeldet?")+"</div>";return}
+ box.innerHTML='<div class="box hit"><div class="meta">Antwort der KI</div><div style="white-space:pre-wrap">'+esc(d.antwort)+'</div><p class="hint">KI-Antwort auf Basis der gefundenen Stellen, bitte mit den Fundstellen unten prüfen. Im Zweifel gilt das Originalprotokoll.</p></div>'}
+$("ki").onclick=ki;
 function info(name){let d=null,m=name.match(/(\d{4})[-._](\d{2})[-._](\d{2})/);if(m)d=m[1]+"-"+m[2]+"-"+m[3];
  else if(m=name.match(/(\d{2})[-._](\d{2})[-._](\d{4})/))d=m[3]+"-"+m[2]+"-"+m[1];
  else if(m=name.match(/(\d{2})[-._](\d{2})[-._](\d{2})(?!\d)/))d="20"+m[3]+"-"+m[2]+"-"+m[1];
