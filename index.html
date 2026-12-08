@@ -189,7 +189,7 @@ async function senden(){const q=$("cin").value.trim();if(!q||cbusy)return;cbusy=
 function neu_g(){hist=[];$("msgs").innerHTML="";add("a","Hallo! Frag mich zu Beschlüssen und Regelungen des FCB.<div style='margin-top:12px'>"+["Wie hoch ist der Zuschuss für Weihnachtsgeschenke in der Jugend?","Was gilt für Torwarthandschuhe?","Wie ist die Hallenbelegung geregelt?"].map(x=>'<button class="chip">'+x+"</button>").join("")+"</div>")}
 $("csend").onclick=senden;$("cnew").onclick=neu_g;$("cin").onkeydown=e=>{if(e.key=="Enter")senden()};neu_g();
 
-const topN=f=>f.filter(x=>x.art!="Webseite").slice(0,8).concat(f.filter(x=>x.art=="Webseite").slice(0,3));
+const topN=f=>f.filter(x=>x.art!="Webseite").slice(0,8).concat(f.filter(x=>x.art=="Webseite").slice(0,6));
 let GL=[];
 function glRender(){$("gl").innerHTML=GL.map(g=>'<div class="row" style="margin:6px 0"><b style="min-width:130px">'+esc(g.begriff)+'</b><span style="flex:1">'+esc(g.bedeutung)+'</span><button class="l" data-id="'+g.id+'">Löschen</button></div>').join("")||'<p class="hint">Noch keine Einträge.</p>'}
 async function glAdd(b,m){const r=await sb.from("glossar").insert({begriff:b,bedeutung:m}).select();if(r.error){alert("Glossar: "+r.error.message);return false}GL.push(...r.data);glRender();return true}
