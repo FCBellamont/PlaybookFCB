@@ -39,7 +39,7 @@ details{margin-top:10px;color:var(--grau);font-size:.9rem}summary{cursor:pointer
 .m{padding:4px 0;margin:20px 0;border:0;background:none;border-radius:0}.m.a{background:none;border:0}
 .m.u{background:var(--panel2);border-radius:18px;padding:10px 16px;margin-left:auto;width:fit-content;max-width:85%}
 #cbar{display:flex;gap:8px;align-items:center;width:min(780px,calc(100% - 24px));margin:10px auto 0;background:var(--panel);border:1px solid var(--line);border-radius:28px;padding:6px 8px}
-#cbar input{border:0;background:transparent;outline:0}#cbar button{border-radius:20px}
+#cbar input{border:0;background:transparent;outline:0}#cbar button{border-radius:20px;white-space:nowrap}
 .chip{display:inline-block;margin:4px 6px 0 0;border-radius:18px;padding:7px 14px;font-size:.92rem}
 @media(max-width:760px){#app{grid-template-columns:1fr}.tabs{grid-row:auto;flex-direction:row;flex-wrap:wrap}#v1,#v2,#v3,#v4,#v5,#v6{grid-column:1}.brand small{display:none}}
 </style></head><body>
@@ -178,9 +178,9 @@ async function senden(){const q=$("cin").value.trim();if(!q||cbusy)return;cbusy=
  const w=add("a","Ich suche in den Protokollen …"),v=hist.slice(-8);
  try{const s=await call({modus:"suche",verlauf:v,frage:q}),seen=new Set(),hits=[];
   (s.anfragen||[]).slice(0,4).forEach(a=>topN(finde(a)).forEach(x=>{if(!seen.has(x.id)){seen.add(x.id);hits.push(x)}}));
-  if(!hits.length)topN(finde(q)).forEach(x=>hits.push(x));
+  if(!hits.length){const ws=q.toLowerCase().split(/[\s,;.:!?()"]+/).filter(w=>w&&!STOP.has(norm(w)));[q,...ws].forEach(a=>topN(finde(a)).forEach(x=>{if(!seen.has(x.id)){seen.add(x.id);hits.push(x)}}))}
   let bl=bloecke(hits),sum=0;bl=bl.filter(b=>(sum+=b.text.length)<55000);
-  if(!bl.length){w.textContent="In den geladenen Protokollen habe ich dazu nichts gefunden. Versuche es mit anderen Begriffen.";cbusy=false;$("csend").disabled=false;return}
+  if(!bl.length){w.textContent="In den geladenen Dokumenten habe ich dazu nichts gefunden. Versuche es mit anderen Begriffen.";cbusy=false;$("csend").disabled=false;return}
   w.textContent="Ich lese "+bl.length+" Fundstellen …";
   const a=await call({modus:"antwort",verlauf:v,frage:q,stellen:bl});
   hist.push({role:"user",content:q},{role:"assistant",content:a.antwort});w.innerHTML=esc(a.antwort)+quellen(bl)
