@@ -173,8 +173,8 @@ async function senden(){const q=$("cin").value.trim();if(!q||cbusy)return;cbusy=
  if(mm){const ok=confirm("Ins Glossar übernehmen?\n"+mm[1]+" = "+mm[2])&&await glAdd(mm[1],mm[2]);add("a",ok?"Ins Glossar übernommen: "+esc(mm[1])+" = "+esc(mm[2]):"Nicht übernommen.");cbusy=false;$("csend").disabled=false;return}
  const w=add("a","Ich suche in den Protokollen …"),v=hist.slice(-8);
  try{const s=await call({modus:"suche",verlauf:v,frage:q}),seen=new Set(),hits=[];
-  (s.anfragen||[]).slice(0,4).forEach(a=>top(finde(a)).forEach(x=>{if(!seen.has(x.id)){seen.add(x.id);hits.push(x)}}));
-  if(!hits.length)top(finde(q)).forEach(x=>hits.push(x));
+  (s.anfragen||[]).slice(0,4).forEach(a=>topN(finde(a)).forEach(x=>{if(!seen.has(x.id)){seen.add(x.id);hits.push(x)}}));
+  if(!hits.length)topN(finde(q)).forEach(x=>hits.push(x));
   let bl=bloecke(hits),sum=0;bl=bl.filter(b=>(sum+=b.text.length)<55000);
   if(!bl.length){w.textContent="In den geladenen Protokollen habe ich dazu nichts gefunden. Versuche es mit anderen Begriffen.";cbusy=false;$("csend").disabled=false;return}
   w.textContent="Ich lese "+bl.length+" Fundstellen …";
@@ -185,7 +185,7 @@ async function senden(){const q=$("cin").value.trim();if(!q||cbusy)return;cbusy=
 function neu_g(){hist=[];$("msgs").innerHTML="";add("a","Hallo! Frag mich zu Beschlüssen und Regelungen des FCB.<div style='margin-top:12px'>"+["Wie hoch ist der Zuschuss für Weihnachtsgeschenke in der Jugend?","Was gilt für Torwarthandschuhe?","Wie ist die Hallenbelegung geregelt?"].map(x=>'<button class="chip">'+x+"</button>").join("")+"</div>")}
 $("csend").onclick=senden;$("cnew").onclick=neu_g;$("cin").onkeydown=e=>{if(e.key=="Enter")senden()};neu_g();
 
-const top=f=>f.filter(x=>x.art!="Webseite").slice(0,8).concat(f.filter(x=>x.art=="Webseite").slice(0,3));
+const topN=f=>f.filter(x=>x.art!="Webseite").slice(0,8).concat(f.filter(x=>x.art=="Webseite").slice(0,3));
 let GL=[];
 function glRender(){$("gl").innerHTML=GL.map(g=>'<div class="row" style="margin:6px 0"><b style="min-width:130px">'+esc(g.begriff)+'</b><span style="flex:1">'+esc(g.bedeutung)+'</span><button class="l" data-id="'+g.id+'">Löschen</button></div>').join("")||'<p class="hint">Noch keine Einträge.</p>'}
 async function glAdd(b,m){const r=await sb.from("glossar").insert({begriff:b,bedeutung:m}).select();if(r.error){alert("Glossar: "+r.error.message);return false}GL.push(...r.data);glRender();return true}
