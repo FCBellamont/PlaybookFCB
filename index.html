@@ -80,7 +80,7 @@ details{margin-top:10px;color:var(--grau);font-size:.9rem}summary{cursor:pointer
 <p><b>Mehr Details:</b> Unter jeder Antwort gibt es den Knopf "Mehr Details" mit Verlauf und Hintergrund.</p>
 <p><b>Wichtig:</b> Die KI liest nur die geladenen Dokumente und kann sich irren. Die Quellen unter der Antwort zeigen die Fundstelle. Im Zweifel gilt das Originalprotokoll.</p>
 <p><b>Fehler melden:</b> Bitte Frage, Antwort und was falsch war an den Administrator der App schicken.</p></div></div>
-<div id="v8" class="hide"><div class="box"><h3>Dokumentenübersicht</h3><div id="dov"></div></div></div><div id="v9" class="hide"></div><div id="v10" class="hide"></div>
+<div id="v8" class="hide"><div class="box"><h3>Dokumentenübersicht</h3><div class="row"><button id="artn" class="l">Arten neu erkennen</button><button id="kopf" class="l">Kopfzeilen bereinigen</button></div><p id="dst" class="hint"></p><div id="dov"></div></div></div><div id="v9" class="hide"></div><div id="v10" class="hide"></div>
 <div id="v3" class="hide"><div class="box"><h3>Sicherung</h3><p>Lädt alle gespeicherten Protokolltexte als Datei herunter.</p><button id="exp" class="g">Alle Texte herunterladen</button></div><div class="box" id="bkg"><h3>KI-Guthaben</h3><p id="gdet" class="hint"></p><div class="row"><input id="gbt" type="number" step="0.01" placeholder="Aktuelles Guthaben in $ (aus der Konsole)"><input id="gwn" type="number" step="0.01" placeholder="Warnung unter … $"><button id="gset" class="g">Guthaben setzen</button></div></div><div class="box" id="bws"><h3>Webseite</h3><p>Liest www.fcbellamont.de mit allen Unterseiten neu ein und ersetzt den alten Stand.</p><button id="wsb" class="g">Webseite aktualisieren</button><p id="wsi" class="hint"></p></div></div>
 </section></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -90,7 +90,8 @@ details{margin-top:10px;color:var(--grau);font-size:.9rem}summary{cursor:pointer
 <script>
 const SUPABASE_URL="https://uilewwxpjhtaqkvhnnqw.supabase.co", SUPABASE_KEY="sb_publishable_LDFAp03nql_1D2Gd5SfPFg_ehsozedR";
 // Abteilungen und Zuordnungen, die blau markiert werden (hier ergänzen oder ändern):
-const ARTEN=["Vorstand","Ausschuss","Satzung","Ordnung","Vertrag","Belegungsplan","Sonstige"];
+const ARTEN=["Vorstand","Ausschuss","Generalversammlung","Satzung","Ordnung","Vertrag","Belegungsplan","Sonstige"];
+const artAus=n=>/generalversammlung|mitgliederversammlung|jahreshauptversammlung/i.test(n)?"Generalversammlung":(ARTEN.find(a=>new RegExp(a.replace("plan",""),"i").test(n))||"Sonstige");
 const ABT=["Jugend","Senioren","Frauenturnen","Step Aerobic","Mädchenfußball","Vorstandschaft","Vereinsheim","Stammtisch","Förderverein","Schiedsrichter","Torwart","Altherren","Damen","Herren"];
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 const $=i=>document.getElementById(i);let DATA=[],neu=true;
@@ -120,7 +121,7 @@ function hl(text,terms){let h=esc(text);
  terms.forEach(t=>{const re=new RegExp("(?<![\p{L}\d])"+t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/a/gi,"[aä]").replace(/o/gi,"[oö]").replace(/u/gi,"[uü]")+"[\\p{L}\\d]*","giu");
   h=h.replace(re,m=>"\u0001s"+m+"\u0002")});
  return h.replace(/\u0001s/g,"<mark>").replace(/\u0001e/g,'<mark class="e">').replace(/\u0001a/g,'<mark class="a">').replace(/\u0002/g,"</mark>")}
-const STOP=new Set("und oder der die das den dem des ein eine einen einer einem eines fur fuer mit von vom zu zum zur im in am an auf bei ist sind wird werden wurde wurden nicht als auch es wir ich sie er so aus nach uber um bis dass ob wie wenn dann nur noch sich hat haben kann soll sollen".split(" "));
+const STOP=new Set("und oder der die das den dem des ein eine einen einer einem eines fur fuer mit von vom zu zum zur im in am an auf bei ist sind wird werden wurde wurden nicht als auch es wir ich sie er so aus nach uber um bis dass ob wie wenn dann nur noch sich hat haben kann soll sollen protokoll protokolle sitzung sitzungen untersuche untersuchen zeige zeig gib lies lese suche finde dokument dokumente jahr jahren".split(" "));
 const rx=t=>new RegExp("(^|[^a-z0-9])"+t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"));
 let last=[];
 function search(){const out=$("res");last=[];
@@ -141,7 +142,7 @@ function search(){const out=$("res");last=[];
 function info(name){let d=null,m=name.match(/(?<!\d)(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])/)||name.match(/(\d{4})[-._](\d{2})[-._](\d{2})/);if(m)d=m[1]+"-"+m[2]+"-"+m[3];
  else if(m=name.match(/(\d{2})[-._](\d{2})[-._](\d{4})/))d=m[3]+"-"+m[2]+"-"+m[1];
  else if(m=name.match(/(\d{2})[-._](\d{2})[-._](\d{2})(?!\d)/))d="20"+m[3]+"-"+m[2]+"-"+m[1];
- return{datum:d,art:ARTEN.find(a=>new RegExp(a.replace("plan",""),"i").test(name))||"Sonstige"}}
+ return{datum:d,art:artAus(name)}}
 async function paras(f){const n=f.name.toLowerCase();if(n.endsWith(".pdf"))return parasPdf(f);let t="";
  if(n.endsWith(".docx"))t=(await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value;
  else if(/\.xlsx?$/.test(n)){const wb=XLSX.read(await f.arrayBuffer()),o=[];wb.SheetNames.forEach(s=>{const r=XLSX.utils.sheet_to_csv(wb.Sheets[s]).split("\n").filter(x=>x.replace(/,/g,"").trim());for(let i=0;i<r.length;i+=8)o.push(s+": "+r.slice(i,i+8).join(" | "))});return o}
@@ -153,7 +154,7 @@ async function parasPdf(file){const pdf=await pdfjsLib.getDocument({data:await f
    if(y!==null&&Math.abs(y-yy)>h*1.9){if(cur.trim())out.push(cur.trim());cur=""}
    else if(y!==null&&Math.abs(y-yy)>h*.5)cur+=" ";y=yy;cur+=it.str}
   if(cur.trim()){out.push(cur.trim());cur=""}y=null}
- return out.filter(t=>t.length>3)}
+ {const c={};out.forEach(t=>c[t]=(c[t]||0)+1);const lim=Math.max(2,Math.ceil(pdf.numPages*0.6));return out.filter(t=>t.length>3&&!(t.length<150&&c[t]>=lim))}}
 $("f").onchange=async e=>{const box=$("prev");box.innerHTML="";
  for(const file of e.target.files){busy(1);let p;try{p=await paras(file)}catch(x){busy(0);box.innerHTML+='<p class="err">'+esc(file.name)+" konnte nicht gelesen werden.</p>";continue}busy(0);
   const inf=info(file.name),id="d"+Math.random().toString(36).slice(2),dub=DATA.some(r=>r.datei==file.name);
@@ -191,7 +192,7 @@ async function senden(){const q=$("cin").value.trim();if(!q||cbusy)return;cbusy=
  try{const s=await call({modus:"suche",verlauf:v,frage:q}),seen=new Set(),hits=[];
   (s.anfragen||[]).slice(0,4).forEach(a=>topN(finde(a)).forEach(x=>{if(!seen.has(x.id)){seen.add(x.id);hits.push(x)}}));
   if(!hits.length){const ws=q.toLowerCase().split(/[\s,;.:!?()"]+/).filter(w=>w&&!STOP.has(norm(w)));[q,...ws].forEach(a=>topN(finde(a)).forEach(x=>{if(!seen.has(x.id)){seen.add(x.id);hits.push(x)}}))}
-  let bl=sitz(s),sum=0;
+  let bl=sitz(s)||(wahl(q).length?cap(wahl(q).map(voll)):null),sum=0;
   if(!bl){const g=$("mode").value=="g",vf=new Set();
    if(g){(s.dokumente||[]).forEach(a=>DATA.filter(r=>r.art==a).forEach(r=>vf.add(r.datei)));
     const c={};hits.filter(x=>x.art!="Webseite").forEach(x=>c[x.datei]=(c[x.datei]||0)+1);Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,3).forEach(e=>vf.add(e[0]))}
@@ -285,6 +286,23 @@ $("dov").onclick=async e=>{const a=e.target.dataset.a;if(!a)return;const row=e.t
  if(a=="del"){if(!confirm("Dokument wirklich löschen?\n"+f))return;const r=await sb.from("protokoll_abschnitte").delete().eq("datei",f);if(r.error){alert(r.error.message);return}}
  else{const r=await sb.from("protokoll_abschnitte").update({datum:row.querySelector("input").value||null,art:row.querySelector("select").value}).eq("datei",f);if(r.error){alert(r.error.message);return}}
  await load()};
+
+const GEN=new Set("protokoll protokolle sitzung sitzungen untersuche untersuchen zeige zeig gib lies lese suche finde dokument dokumente jahr jahren".split(" "));
+const cap=a=>{let t=0;return a.filter(b=>(t+=b.text.length)<80000)};
+function wahl(q){const ys=q.match(/\b20\d\d\b/g)||[];if(!ys.length)return[];
+ const ws=q.toLowerCase().split(/[\s,;.:!?()"]+/).map(norm).filter(w=>w.length>=5&&!STOP.has(w)&&!GEN.has(w));if(!ws.length)return[];
+ const st=w=>w.length>6?w.slice(0,w.length-2):w,m=new Map();DATA.forEach(r=>{if(r.art!="Webseite"&&!m.has(r.datei))m.set(r.datei,r)});
+ return [...m.values()].filter(r=>r.datum&&ys.includes(r.datum.slice(0,4))&&ws.some(w=>norm(r.datei+" "+r.art).includes(st(w)))).map(r=>r.datei)}
+$("artn").onclick=async()=>{const m=new Map();DATA.forEach(r=>{if(r.art=="Sonstige"&&!m.has(r.datei)&&artAus(r.datei)!="Sonstige")m.set(r.datei,artAus(r.datei))});
+ if(!m.size){$("dst").textContent="Alle Arten sind schon passend erkannt.";return}
+ for(const [d,a] of m){const r=await sb.from("protokoll_abschnitte").update({art:a}).eq("datei",d);if(r.error){alert(r.error.message);return}}
+ await load();$("dst").textContent=m.size+" Dokumente neu eingeordnet."};
+$("kopf").onclick=async()=>{const by={};DATA.forEach(r=>{if(r.art!="Webseite"){(by[r.datei]=by[r.datei]||[]).push(r)}});const ids=[];
+ for(const d in by){const c={};by[d].forEach(r=>c[r.text]=(c[r.text]||0)+1);by[d].forEach(r=>{if(r.text.length<150&&c[r.text]>=3)ids.push(r.id)})}
+ if(!ids.length){$("dst").textContent="Keine wiederholten Kopfzeilen gefunden.";return}
+ if(!confirm(ids.length+" wiederholte Kurzabschnitte (Kopf- und Fußzeilen) entfernen?"))return;
+ for(let i=0;i<ids.length;i+=100){const r=await sb.from("protokoll_abschnitte").delete().in("id",ids.slice(i,i+100));if(r.error){alert(r.error.message);return}}
+ await load();$("dst").textContent=ids.length+" Abschnitte entfernt."};
 
 start();
 </script></body></html>
