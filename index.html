@@ -284,7 +284,7 @@ function doRender(){const m=new Map();DATA.forEach(r=>{if(!m.has(r.datei))m.set(
   return '<div class="row" style="margin:6px 0" data-f="'+esc(d.datei)+'"><input type="date" value="'+(d.datum||"")+'" style="max-width:160px"><select>'+ARTEN.map(a=>"<option"+(a==d.art?" selected":"")+">"+a+"</option>").join("")+'</select><span style="flex:2;min-width:180px">'+esc(d.datei)+' <span class="hint">('+d.n+' Abschnitte)</span>'+(w?' <b style="color:#e5534b">'+w+"</b>":"")+'</span><button class="l" data-a="save">Speichern</button><button class="l" data-a="del">Löschen</button></div>'}).join("")+"</details>").join("")}
 $("dov").onclick=async e=>{const a=e.target.dataset.a;if(!a)return;const row=e.target.closest("[data-f]"),f=row.dataset.f;
  if(a=="del"){if(!confirm("Dokument wirklich löschen?\n"+f))return;const r=await sb.from("protokoll_abschnitte").delete().eq("datei",f);if(r.error){alert(r.error.message);return}}
- else{const r=await sb.from("protokoll_abschnitte").update({datum:row.querySelector("input").value||null,art:row.querySelector("select").value}).eq("datei",f);if(r.error){alert(r.error.message);return}}
+ else{const r=await sb.from("protokoll_abschnitte").update({datum:row.querySelector("input").value||null,art:row.querySelector("select").value}).eq("datei",f).select("id");if(r.error||!r.data||!r.data.length){alert(r.error?r.error.message:"Die Änderung wurde nicht gespeichert. In Supabase fehlt die Berechtigung zum Ändern.");return}}
  await load()};
 
 const GEN=new Set("protokoll protokolle sitzung sitzungen untersuche untersuchen zeige zeig gib lies lese suche finde dokument dokumente jahr jahren".split(" "));
@@ -295,7 +295,7 @@ function wahl(q){const ys=q.match(/\b20\d\d\b/g)||[];if(!ys.length)return[];
  return [...m.values()].filter(r=>r.datum&&ys.includes(r.datum.slice(0,4))&&ws.some(w=>norm(r.datei+" "+r.art).includes(st(w)))).map(r=>r.datei)}
 $("artn").onclick=async()=>{const m=new Map();DATA.forEach(r=>{if(r.art=="Sonstige"&&!m.has(r.datei)&&artAus(r.datei)!="Sonstige")m.set(r.datei,artAus(r.datei))});
  if(!m.size){$("dst").textContent="Alle Arten sind schon passend erkannt.";return}
- for(const [d,a] of m){const r=await sb.from("protokoll_abschnitte").update({art:a}).eq("datei",d);if(r.error){alert(r.error.message);return}}
+ for(const [d,a] of m){const r=await sb.from("protokoll_abschnitte").update({art:a}).eq("datei",d).select("id");if(r.error||!r.data||!r.data.length){alert(r.error?r.error.message:"Die Änderung wurde nicht gespeichert. In Supabase fehlt die Berechtigung zum Ändern.");return}}
  await load();$("dst").textContent=m.size+" Dokumente neu eingeordnet."};
 $("kopf").onclick=async()=>{const by={};DATA.forEach(r=>{if(r.art!="Webseite"){(by[r.datei]=by[r.datei]||[]).push(r)}});const ids=[];
  for(const d in by){const c={};by[d].forEach(r=>c[r.text]=(c[r.text]||0)+1);by[d].forEach(r=>{if(r.text.length<150&&c[r.text]>=3)ids.push(r.id)})}
